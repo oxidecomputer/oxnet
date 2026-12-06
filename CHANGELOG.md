@@ -2,6 +2,8 @@
 
 ## Next
 
+* Adds `clear_host` to `IpNet`, `Ipv4Net` and `Ipv6Net`.
+
 ## [0.1.8] - 2026-11-09
 
 * Adds `Md5AuthString`, a validated MD5 authentication key type (RFC 2385)

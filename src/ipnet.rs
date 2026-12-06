@@ -103,6 +103,15 @@ impl IpNet {
         }
     }
 
+    /// Return this net with the host bits cleared.
+    #[must_use]
+    pub fn clear_host(&self) -> Self {
+        match self {
+            IpNet::V4(inner) => inner.clear_host().into(),
+            IpNet::V6(inner) => inner.clear_host().into(),
+        }
+    }
+
     /// Return the prefix length.
     pub const fn width(&self) -> u8 {
         match self {
@@ -481,6 +490,12 @@ impl Ipv4Net {
     /// Return the prefix address (the base address with the mask applied).
     pub fn prefix(&self) -> Ipv4Addr {
         self.first_addr()
+    }
+
+    /// Return this net with the host bits cleared.
+    #[must_use]
+    pub fn clear_host(&self) -> Ipv4Net {
+        Self::new_unchecked(self.prefix(), self.width)
     }
 
     /// Return the network address for subnets as applicable; /31 and /32
@@ -929,6 +944,12 @@ impl Ipv6Net {
     /// Return the prefix address (the base address with the mask applied).
     pub fn prefix(&self) -> Ipv6Addr {
         self.first_addr()
+    }
+
+    /// Return this net with the host bits cleared.
+    #[must_use]
+    pub fn clear_host(&self) -> Ipv6Net {
+        Self::new_unchecked(self.prefix(), self.width)
     }
 
     /// Return `true` if this subnetwork is in the IPv6 Unique Local Address
@@ -1747,5 +1768,77 @@ mod tests {
         assert_eq!(s24, "10.1.2.3/24".parse().unwrap());
         let s24 = s16.resize(24, 255).unwrap();
         assert_eq!(s24, "10.1.255.3/24".parse().unwrap());
+    }
+
+    #[test]
+    fn test_ipv4_clear_host() {
+        let net: IpNet = "1.2.3.4/32".parse().unwrap();
+        let clear = net.clear_host();
+        assert_eq!(clear, "1.2.3.4/32".parse().unwrap());
+
+        let net: IpNet = "1.2.3.4/24".parse().unwrap();
+        let clear = net.clear_host();
+        assert_eq!(clear, "1.2.3.0/24".parse().unwrap());
+
+        let net: IpNet = "1.2.3.4/16".parse().unwrap();
+        let clear = net.clear_host();
+        assert_eq!(clear, "1.2.0.0/16".parse().unwrap());
+
+        let net: IpNet = "1.2.3.4/8".parse().unwrap();
+        let clear = net.clear_host();
+        assert_eq!(clear, "1.0.0.0/8".parse().unwrap());
+
+        let net: IpNet = "1.2.3.4/0".parse().unwrap();
+        let clear = net.clear_host();
+        assert_eq!(clear, "0.0.0.0/0".parse().unwrap());
+
+        for w in 0..=32u8 {
+            let net = Ipv4Net::new_unchecked(Ipv4Addr::from(u32::MAX), w);
+            let mask = u32::MAX.checked_shl(32 - u32::from(w)).unwrap_or(0);
+            assert_eq!(
+                net.clear_host(),
+                Ipv4Net::new_unchecked(Ipv4Addr::from(mask), w),
+            );
+        }
+    }
+
+    #[test]
+    fn test_ipv6_clear_host() {
+        let net: IpNet = "fd99:1:2:3:4:5:6:7/128".parse().unwrap();
+        let clear = net.clear_host();
+        assert_eq!(clear, "fd99:1:2:3:4:5:6:7/128".parse().unwrap());
+
+        let net: IpNet = "fd99:1:2:3:4:5:6:7/64".parse().unwrap();
+        let clear = net.clear_host();
+        assert_eq!(clear, "fd99:1:2:3::/64".parse().unwrap());
+
+        let net: IpNet = "fd99:1:2:3:4:5:6:7/48".parse().unwrap();
+        let clear = net.clear_host();
+        assert_eq!(clear, "fd99:1:2::/48".parse().unwrap());
+
+        let net: IpNet = "fd99:1:2:3:4:5:6:7/32".parse().unwrap();
+        let clear = net.clear_host();
+        assert_eq!(clear, "fd99:1::/32".parse().unwrap());
+
+        let net: IpNet = "fd99:1:2:3:4:5:6:7/16".parse().unwrap();
+        let clear = net.clear_host();
+        assert_eq!(clear, "fd99::/16".parse().unwrap());
+
+        let net: IpNet = "fd99:1:2:3:4:5:6:7/8".parse().unwrap();
+        let clear = net.clear_host();
+        assert_eq!(clear, "fd00::/8".parse().unwrap());
+
+        let net: IpNet = "fd99:1:2:3:4:5:6:7/0".parse().unwrap();
+        let clear = net.clear_host();
+        assert_eq!(clear, "::/0".parse().unwrap());
+
+        for w in 0..=128u8 {
+            let net = Ipv6Net::new_unchecked(Ipv6Addr::from(u128::MAX), w);
+            let mask = u128::MAX.checked_shl(128 - u32::from(w)).unwrap_or(0);
+            assert_eq!(
+                net.clear_host(),
+                Ipv6Net::new_unchecked(Ipv6Addr::from(mask), w),
+            );
+        }
     }
 }
